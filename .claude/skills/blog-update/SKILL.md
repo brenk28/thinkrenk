@@ -92,7 +92,7 @@ Triggers: *"ship it"*, *"push"*, *"deploy"*, *"commit and push"*
 - ✅ Git repo initialized, remote: `git@github.com:brenk28/thinkrenk.git`
 - ✅ Cloudflare Workers Build wired up (unified Workers Builds flow, not classic Pages)
 - ✅ Production URL: https://thinkrenk.brenk828.workers.dev
-- ⏳ Custom domain `thinkrenk.com` not yet attached
+- ✅ Custom domain: `thinkrenk.dev` (`www.thinkrenk.dev`) attached
 
 Every push to `main` triggers an automatic Cloudflare build (`npm install && npm run build` → `npx wrangler deploy`). Never force-push `main`. For `NODE_VERSION=22` and other env tweaks, use the Cloudflare dashboard → project → Settings → Variables.
 

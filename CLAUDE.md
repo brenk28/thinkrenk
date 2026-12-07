@@ -77,7 +77,7 @@ Target: **Cloudflare Workers** (unified Workers Builds flow, not classic Pages) 
 
 - **Repo:** `git@github.com:brenk28/thinkrenk.git` (main branch is production)
 - **Production URL:** https://thinkrenk.brenk828.workers.dev
-- **Custom domain:** `thinkrenk.com` — not yet attached, planned
+- **Custom domain:** `thinkrenk.dev` (`www.thinkrenk.dev`) — attached
 - **Build command:** `npm install && npm run build`
 - **Deploy command:** `npx wrangler deploy`
 - **Env:** `NODE_VERSION=22`
