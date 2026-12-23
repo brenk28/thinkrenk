@@ -1,0 +1,1406 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Holiday Engineering Trivia"
+  description="Live multiplayer trivia room for the engineering team."
+  activePath="/trivia"
+  noindex={true}
+>
+  <section class="container trivia-shell" id="trivia-app">
+    <header class="trivia-header">
+      <div>
+        <div class="hero__eyebrow">// live multiplayer</div>
+        <h1 class="trivia-title">Holiday Engineering Trivia</h1>
+      </div>
+      <div class="trivia-status-bar" id="room-toolbar" hidden>
+        <span class="badge badge--blue" id="toolbar-room">ROOM: HOLIDAY</span>
+        <span class="conn-pill" id="conn-pill" data-state="offline">
+          <span class="conn-dot"></span>
+          <span id="conn-label">Offline</span>
+        </span>
+        <button type="button" class="btn btn--sm" id="copy-link-btn">Copy Invite</button>
+        <button type="button" class="btn btn--sm" id="sound-toggle-btn" aria-pressed="false">SFX: Off</button>
+        <button type="button" class="btn btn--sm" id="leave-room-btn">Leave</button>
+      </div>
+    </header>
+
+    <div class="toast" id="trivia-toast" role="status" aria-live="polite" hidden></div>
+
+    <div class="card trivia-card join-card" id="view-join">
+      <div class="join-intro">
+        <h2>Join a Room</h2>
+        <p>
+          Enter a display name and room code to play live. The first person in the room becomes the host
+          and can start, reveal, and advance questions.
+        </p>
+      </div>
+      <form id="join-form" class="join-form">
+        <div class="field">
+          <label for="player-name">Display Name</label>
+          <input
+            id="player-name"
+            name="name"
+            type="text"
+            maxlength="24"
+            placeholder="e.g. Alex"
+            autocomplete="nickname"
+            required
+          />
+        </div>
+        <div class="field">
+          <label for="room-code">Room Code</label>
+          <div class="room-input-row">
+            <input
+              id="room-code"
+              name="room"
+              type="text"
+              maxlength="24"
+              value="HOLIDAY"
+              pattern="[A-Za-z0-9-]+"
+              required
+            />
+            <button type="button" class="btn btn--sm" id="random-room-btn" title="Generate a random room code">
+              Random
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn--accent join-submit" id="join-submit-btn">
+          Enter Trivia Room
+        </button>
+      </form>
+      <div class="join-rounds">
+        <span class="badge badge--blue">R1 · Tech History</span>
+        <span class="badge badge--green">R2 · Dev Life</span>
+        <span class="badge badge--magenta">R3 · Sci-Fi &amp; Gaming</span>
+        <span class="badge badge--orange">R4 · Holiday Mix</span>
+      </div>
+    </div>
+
+    <div id="view-room" hidden>
+      <div class="card host-bar" id="host-bar" hidden>
+        <div class="host-bar__label">
+          <span class="badge badge--orange">HOST</span>
+          <span id="host-phase-hint">Waiting for everyone to join…</span>
+        </div>
+        <div class="host-bar__actions">
+          <button type="button" class="btn btn--sm" id="host-plays-btn">Host Plays: On</button>
+          <button type="button" class="btn btn--sm btn--primary" id="start-btn">Start Game</button>
+          <button type="button" class="btn btn--sm btn--accent" id="reveal-btn" hidden>Reveal Now</button>
+          <button type="button" class="btn btn--sm btn--primary" id="next-btn" hidden>Next Question</button>
+          <button type="button" class="btn btn--sm" id="final-btn" hidden>Final Podium</button>
+          <button type="button" class="btn btn--sm" id="reset-btn">Reset</button>
+        </div>
+      </div>
+
+      <div class="card trivia-card" id="view-lobby" hidden>
+        <div class="lobby-head">
+          <div>
+            <h2>Lobby <span class="text-muted" id="lobby-count">(0)</span></h2>
+            <p class="lobby-sub">Share the invite link in chat so everyone can join on their laptop or phone.</p>
+          </div>
+          <div class="invite-box">
+            <code id="invite-code-display">HOLIDAY</code>
+            <button type="button" class="btn btn--sm btn--primary" id="lobby-copy-btn">Copy Link</button>
+          </div>
+        </div>
+        <div class="roster-grid" id="lobby-roster"></div>
+        <p class="lobby-waiting" id="lobby-waiting-msg">Waiting for the host to start the game…</p>
+      </div>
+
+      <div class="card trivia-card" id="view-question" hidden>
+        <div class="q-meta">
+          <div class="q-meta__left">
+            <span class="badge badge--blue" id="q-round-badge">Round 1</span>
+            <span class="badge badge--muted" id="q-progress-badge">Q 1 / 20</span>
+            <span class="badge badge--orange" id="q-bonus-badge" hidden>DOUBLE POINTS</span>
+          </div>
+          <div class="q-meta__right">
+            <span class="badge badge--green" id="q-answered-badge">0 / 0 answered</span>
+            <span class="timer-num" id="q-timer-num">20</span>
+          </div>
+        </div>
+
+        <div class="timer-track" aria-hidden="true">
+          <div class="timer-fill" id="q-timer-fill"></div>
+        </div>
+
+        <h2 class="q-prompt" id="q-prompt"></h2>
+
+        <div class="choices-grid" id="q-choices"></div>
+
+        <div class="q-feedback" id="q-feedback"></div>
+      </div>
+
+      <div class="card trivia-card" id="view-reveal" hidden>
+        <div class="q-meta">
+          <div class="q-meta__left">
+            <span class="badge badge--blue" id="r-round-badge">Round 1</span>
+            <span class="badge badge--muted" id="r-progress-badge">Q 1 / 20</span>
+          </div>
+          <span class="badge badge--green" id="r-result-badge">Answer Revealed</span>
+        </div>
+
+        <h2 class="q-prompt" id="r-prompt"></h2>
+
+        <div class="reveal-choices" id="r-choices"></div>
+
+        <div class="fun-fact" id="r-fun-fact"></div>
+
+        <div class="board-section">
+          <h3>Leaderboard</h3>
+          <ol class="leaderboard" id="r-leaderboard"></ol>
+        </div>
+      </div>
+
+      <div class="card trivia-card" id="view-final" hidden>
+        <div class="final-head">
+          <div class="hero__eyebrow">// game over</div>
+          <h2>Final Standings</h2>
+          <p class="lobby-sub">Thanks for playing—happy holidays, team!</p>
+        </div>
+
+        <div class="podium-grid" id="f-podium"></div>
+
+        <div class="board-section">
+          <h3>Full Scoreboard</h3>
+          <ol class="leaderboard" id="f-leaderboard"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  interface PlayerDTO {
+    id: string;
+    name: string;
+    color: string;
+    score: number;
+    streak: number;
+    lastPoints: number;
+    lastCorrect: boolean | null;
+    connected: boolean;
+    isHost: boolean;
+    hasAnswered: boolean;
+    canPlay: boolean;
+  }
+
+  interface QuestionDTO {
+    id: string;
+    round: number;
+    roundTitle: string;
+    prompt: string;
+    choices: [string, string, string, string];
+    timeLimitSec: number;
+    points: number;
+    isFinal: boolean;
+    correctIndex?: number;
+    funFact?: string;
+    choiceCounts?: [number, number, number, number];
+  }
+
+  interface RoomSnapshot {
+    type: 'state';
+    serverNow: number;
+    roomCode: string;
+    phase: 'lobby' | 'question' | 'reveal' | 'final';
+    questionIndex: number;
+    totalQuestions: number;
+    questionStartedAt: number | null;
+    questionEndsAt: number | null;
+    hostId: string | null;
+    hostPlays: boolean;
+    you: {
+      id: string;
+      isHost: boolean;
+      myAnswer: number | null;
+      canPlay: boolean;
+    } | null;
+    answeredCount: number;
+    eligibleCount: number;
+    players: PlayerDTO[];
+    question: QuestionDTO | null;
+  }
+
+  const CHOICE_LABELS = ['A', 'B', 'C', 'D'] as const;
+  const CHOICE_COLORS = ['choice--blue', 'choice--orange', 'choice--green', 'choice--magenta'] as const;
+
+  let activeCleanup: (() => void) | null = null;
+
+  function initTrivia() {
+    if (activeCleanup) {
+      activeCleanup();
+      activeCleanup = null;
+    }
+
+    const root = document.getElementById('trivia-app');
+    if (!root) return;
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+    const viewJoin = $('view-join');
+    const viewRoom = $('view-room');
+    const roomToolbar = $('room-toolbar');
+    const toolbarRoom = $('toolbar-room');
+    const connPill = $('conn-pill');
+    const connLabel = $('conn-label');
+    const toastEl = $('trivia-toast');
+
+    const joinForm = $<HTMLFormElement>('join-form');
+    const nameInput = $<HTMLInputElement>('player-name');
+    const roomInput = $<HTMLInputElement>('room-code');
+    const randomRoomBtn = $('random-room-btn');
+
+    const copyLinkBtn = $('copy-link-btn');
+    const lobbyCopyBtn = $('lobby-copy-btn');
+    const soundToggleBtn = $('sound-toggle-btn');
+    const leaveRoomBtn = $('leave-room-btn');
+
+    const hostBar = $('host-bar');
+    const hostPhaseHint = $('host-phase-hint');
+    const hostPlaysBtn = $('host-plays-btn');
+    const startBtn = $('start-btn');
+    const revealBtn = $('reveal-btn');
+    const nextBtn = $('next-btn');
+    const finalBtn = $('final-btn');
+    const resetBtn = $('reset-btn');
+
+    const viewLobby = $('view-lobby');
+    const lobbyCount = $('lobby-count');
+    const inviteCodeDisplay = $('invite-code-display');
+    const lobbyRoster = $('lobby-roster');
+    const lobbyWaitingMsg = $('lobby-waiting-msg');
+
+    const viewQuestion = $('view-question');
+    const qRoundBadge = $('q-round-badge');
+    const qProgressBadge = $('q-progress-badge');
+    const qBonusBadge = $('q-bonus-badge');
+    const qAnsweredBadge = $('q-answered-badge');
+    const qTimerNum = $('q-timer-num');
+    const qTimerFill = $('q-timer-fill');
+    const qPrompt = $('q-prompt');
+    const qChoices = $('q-choices');
+    const qFeedback = $('q-feedback');
+
+    const viewReveal = $('view-reveal');
+    const rRoundBadge = $('r-round-badge');
+    const rProgressBadge = $('r-progress-badge');
+    const rResultBadge = $('r-result-badge');
+    const rPrompt = $('r-prompt');
+    const rChoices = $('r-choices');
+    const rFunFact = $('r-fun-fact');
+    const rLeaderboard = $('r-leaderboard');
+
+    const viewFinal = $('view-final');
+    const fPodium = $('f-podium');
+    const fLeaderboard = $('f-leaderboard');
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialRoom = (urlParams.get('room') || localStorage.getItem('trivia_room') || 'HOLIDAY')
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '')
+      .slice(0, 24);
+    roomInput.value = initialRoom || 'HOLIDAY';
+
+    const savedName = localStorage.getItem('trivia_name') || '';
+    if (savedName) nameInput.value = savedName;
+
+    let playerId = localStorage.getItem('trivia_player_id') || '';
+    if (!playerId) {
+      playerId = crypto.randomUUID();
+      localStorage.setItem('trivia_player_id', playerId);
+    }
+
+    let ws: WebSocket | null = null;
+    let currentRoom = roomInput.value;
+    let currentName = savedName;
+    let latestState: RoomSnapshot | null = null;
+    let serverOffsetMs = 0;
+    let timerInterval: number | null = null;
+    let reconnectTimeout: number | null = null;
+    let toastTimeout: number | null = null;
+    let manuallyClosed = false;
+    let soundEnabled = false;
+    let lastPhase = '';
+    let lastTickSec = -1;
+    let audioCtx: AudioContext | null = null;
+
+    function playTone(freq: number, duration: number, type: OscillatorType = 'square', gainPeak = 0.04) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new AudioContext();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainPeak, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {
+        // Ignore audio errors
+      }
+    }
+
+    function showToast(msg: string) {
+      toastEl.textContent = msg;
+      toastEl.hidden = false;
+      if (toastTimeout) window.clearTimeout(toastTimeout);
+      toastTimeout = window.setTimeout(() => {
+        toastEl.hidden = true;
+      }, 2800);
+    }
+
+    function setConnectionUI(state: 'online' | 'connecting' | 'offline', label: string) {
+      connPill.dataset.state = state;
+      connLabel.textContent = label;
+    }
+
+    function send(payload: Record<string, unknown>) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(payload));
+      }
+    }
+
+    function inviteUrl(): string {
+      const u = new URL(window.location.href);
+      u.searchParams.set('room', currentRoom);
+      return u.toString();
+    }
+
+    async function copyInvite() {
+      try {
+        await navigator.clipboard.writeText(inviteUrl());
+        showToast(`Copied invite link for room ${currentRoom}!`);
+      } catch {
+        showToast(`Room code: ${currentRoom}`);
+      }
+    }
+
+    function escapeHtml(value: string): string {
+      const div = document.createElement('div');
+      div.textContent = value;
+      return div.innerHTML;
+    }
+
+    function renderLeaderboard(container: HTMLElement, players: PlayerDTO[], showDelta: boolean) {
+      const list = players.filter((p) => p.canPlay || p.score > 0);
+      if (list.length === 0) {
+        container.innerHTML = '<li class="lb-empty">No scores yet.</li>';
+        return;
+      }
+
+      container.innerHTML = list
+        .map((p, idx) => {
+          const isMe = latestState?.you?.id === p.id;
+          const rankClass = idx === 0 ? 'lb-row--gold' : idx === 1 ? 'lb-row--silver' : idx === 2 ? 'lb-row--bronze' : '';
+          const delta =
+            showDelta && p.lastPoints > 0
+              ? `<span class="lb-delta lb-delta--up">+${p.lastPoints}</span>`
+              : showDelta && p.lastCorrect === false
+              ? `<span class="lb-delta lb-delta--miss">+0</span>`
+              : '';
+          const streak = p.streak >= 2 ? `<span class="lb-streak">${p.streak} streak</span>` : '';
+          return `
+            <li class="lb-row ${rankClass} ${isMe ? 'lb-row--me' : ''}">
+              <span class="lb-rank">${idx + 1}</span>
+              <span class="lb-dot" style="background:${p.color}"></span>
+              <span class="lb-name">${escapeHtml(p.name)}${p.isHost ? ' <span class="mini-tag">host</span>' : ''}${!p.connected ? ' <span class="mini-tag mini-tag--off">offline</span>' : ''}</span>
+              ${streak}
+              ${delta}
+              <span class="lb-score">${p.score.toLocaleString()}</span>
+            </li>
+          `;
+        })
+        .join('');
+    }
+
+    function updateTimer() {
+      if (!latestState || latestState.phase !== 'question' || !latestState.questionEndsAt || !latestState.question) {
+        return;
+      }
+      const now = Date.now() + serverOffsetMs;
+      const totalMs = latestState.question.timeLimitSec * 1000;
+      const remainingMs = Math.max(0, latestState.questionEndsAt - now);
+      const secs = Math.ceil(remainingMs / 1000);
+      const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
+
+      qTimerNum.textContent = String(secs);
+      qTimerNum.classList.toggle('timer-num--urgent', secs <= 5);
+      qTimerFill.style.width = `${pct}%`;
+      qTimerFill.classList.toggle('timer-fill--urgent', secs <= 5);
+
+      if (secs <= 5 && secs > 0 && secs !== lastTickSec) {
+        lastTickSec = secs;
+        playTone(620, 0.06, 'square', 0.025);
+      }
+    }
+
+    function renderState(state: RoomSnapshot) {
+      const prevPhase = lastPhase;
+      latestState = state;
+      serverOffsetMs = state.serverNow - Date.now();
+      lastPhase = state.phase;
+
+      viewJoin.hidden = true;
+      viewRoom.hidden = false;
+      roomToolbar.hidden = false;
+      toolbarRoom.textContent = `ROOM: ${state.roomCode}`;
+      inviteCodeDisplay.textContent = state.roomCode;
+
+      const isHost = Boolean(state.you?.isHost);
+      hostBar.hidden = !isHost;
+      if (isHost) {
+        hostPlaysBtn.textContent = `Host Plays: ${state.hostPlays ? 'On' : 'Off'}`;
+        hostPlaysBtn.hidden = state.phase !== 'lobby';
+        startBtn.hidden = state.phase !== 'lobby';
+        revealBtn.hidden = state.phase !== 'question';
+        nextBtn.hidden = state.phase !== 'reveal' || state.questionIndex + 1 >= state.totalQuestions;
+        finalBtn.hidden = state.phase !== 'reveal' || state.questionIndex + 1 < state.totalQuestions;
+        resetBtn.hidden = state.phase === 'lobby';
+
+        if (state.phase === 'lobby') hostPhaseHint.textContent = 'Start when everyone is in!';
+        if (state.phase === 'question') hostPhaseHint.textContent = 'Auto-reveals when time ends or everyone answers.';
+        if (state.phase === 'reveal') {
+          hostPhaseHint.textContent =
+            state.questionIndex + 1 < state.totalQuestions ? 'Ready for the next question?' : 'Last question done!';
+        }
+        if (state.phase === 'final') hostPhaseHint.textContent = 'Play again anytime.';
+      }
+
+      viewLobby.hidden = state.phase !== 'lobby';
+      viewQuestion.hidden = state.phase !== 'question';
+      viewReveal.hidden = state.phase !== 'reveal';
+      viewFinal.hidden = state.phase !== 'final';
+
+      if (state.phase === 'lobby') {
+        const connectedCount = state.players.filter((p) => p.connected).length;
+        lobbyCount.textContent = `(${connectedCount} connected)`;
+        lobbyWaitingMsg.hidden = isHost;
+        lobbyRoster.innerHTML = state.players
+          .map((p) => {
+            const kickBtn =
+              isHost && !p.isHost
+                ? `<button type="button" class="kick-btn" data-kick="${escapeHtml(p.id)}" aria-label="Remove ${escapeHtml(p.name)}">×</button>`
+                : '';
+            return `
+              <div class="player-chip ${p.connected ? '' : 'player-chip--off'}" style="border-color:${p.color}">
+                <span class="chip-dot" style="background:${p.color}"></span>
+                <span class="chip-name">${escapeHtml(p.name)}</span>
+                ${p.isHost ? '<span class="mini-tag">host</span>' : ''}
+                ${kickBtn}
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      if (state.phase === 'question' && state.question) {
+        if (prevPhase !== 'question') {
+          lastTickSec = -1;
+          playTone(523.25, 0.09, 'triangle', 0.04);
+        }
+        qRoundBadge.textContent = `Round ${state.question.round} · ${state.question.roundTitle}`;
+        qProgressBadge.textContent = `Q ${state.questionIndex + 1} / ${state.totalQuestions}`;
+        qBonusBadge.hidden = !state.question.isFinal;
+        qAnsweredBadge.textContent = `${state.answeredCount} / ${state.eligibleCount} answered`;
+        qPrompt.textContent = state.question.prompt;
+
+        const myAnswer = state.you?.myAnswer ?? null;
+        const canPlay = Boolean(state.you?.canPlay);
+
+        qChoices.innerHTML = state.question.choices
+          .map((choice, idx) => {
+            const selected = myAnswer === idx;
+            const disabled = !canPlay || myAnswer !== null;
+            return `
+              <button
+                type="button"
+                class="choice-btn ${CHOICE_COLORS[idx]} ${selected ? 'choice-btn--selected' : ''} ${disabled && !selected ? 'choice-btn--dim' : ''}"
+                data-choice="${idx}"
+                ${disabled ? 'disabled' : ''}
+              >
+                <span class="choice-key">${CHOICE_LABELS[idx]}</span>
+                <span class="choice-text">${escapeHtml(choice)}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        if (!canPlay) {
+          qFeedback.textContent = 'Hosting mode — waiting for players to lock in.';
+        } else if (myAnswer !== null) {
+          qFeedback.textContent = `Locked in ${CHOICE_LABELS[myAnswer]}! Waiting for everyone else…`;
+        } else {
+          qFeedback.textContent = 'Pick an answer — faster correct answers earn bonus points!';
+        }
+
+        updateTimer();
+      }
+
+      if (state.phase === 'reveal' && state.question) {
+        const myPlayer = state.players.find((p) => p.id === state.you?.id);
+        if (prevPhase !== 'reveal') {
+          if (myPlayer?.lastCorrect) {
+            playTone(784, 0.14, 'triangle', 0.05);
+          } else {
+            playTone(260, 0.16, 'sawtooth', 0.03);
+          }
+        }
+
+        rRoundBadge.textContent = `Round ${state.question.round} · ${state.question.roundTitle}`;
+        rProgressBadge.textContent = `Q ${state.questionIndex + 1} / ${state.totalQuestions}`;
+        rPrompt.textContent = state.question.prompt;
+
+        if (!state.you?.canPlay) {
+          rResultBadge.textContent = 'Answer Revealed';
+          rResultBadge.className = 'badge badge--blue';
+        } else if (myPlayer?.lastCorrect) {
+          rResultBadge.textContent = `Correct! +${myPlayer.lastPoints}`;
+          rResultBadge.className = 'badge badge--green';
+        } else {
+          rResultBadge.textContent = state.you?.myAnswer !== null ? 'Not quite!' : 'Time’s up!';
+          rResultBadge.className = 'badge badge--orange';
+        }
+
+        const counts = state.question.choiceCounts ?? [0, 0, 0, 0];
+        const totalVotes = Math.max(1, counts.reduce((a, b) => a + b, 0));
+        const correctIdx = state.question.correctIndex ?? -1;
+        const myAns = state.you?.myAnswer ?? null;
+
+        rChoices.innerHTML = state.question.choices
+          .map((choice, idx) => {
+            const isCorrect = idx === correctIdx;
+            const isMine = idx === myAns;
+            const pct = Math.round((counts[idx] / totalVotes) * 100);
+            return `
+              <div class="reveal-row ${isCorrect ? 'reveal-row--correct' : 'reveal-row--wrong'} ${isMine ? 'reveal-row--mine' : ''}">
+                <div class="reveal-bar" style="width:${pct}%"></div>
+                <span class="choice-key">${CHOICE_LABELS[idx]}</span>
+                <span class="reveal-text">${escapeHtml(choice)}${isMine ? ' <em>(you)</em>' : ''}</span>
+                <span class="reveal-count">${counts[idx]}</span>
+              </div>
+            `;
+          })
+          .join('');
+
+        rFunFact.innerHTML = `<strong>Fun fact:</strong> ${escapeHtml(state.question.funFact || '')}`;
+        renderLeaderboard(rLeaderboard, state.players, true);
+      }
+
+      if (state.phase === 'final') {
+        if (prevPhase !== 'final') {
+          playTone(523.25, 0.12, 'triangle', 0.05);
+          window.setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.05), 110);
+          window.setTimeout(() => playTone(783.99, 0.25, 'triangle', 0.05), 220);
+        }
+
+        const ranked = state.players.filter((p) => p.canPlay || p.score > 0);
+        const top3 = ranked.slice(0, 3);
+        const medals = ['1st Place', '2nd Place', '3rd Place'];
+        const medalColors = ['podium--1', 'podium--2', 'podium--3'];
+        fPodium.innerHTML = top3
+          .map(
+            (p, idx) => `
+              <div class="podium-card ${medalColors[idx]}">
+                <span class="podium-place">${medals[idx]}</span>
+                <span class="podium-name">${escapeHtml(p.name)}</span>
+                <span class="podium-score">${p.score.toLocaleString()} pts</span>
+              </div>
+            `,
+          )
+          .join('');
+
+        renderLeaderboard(fLeaderboard, state.players, false);
+      }
+    }
+
+    function connect(room: string, name: string) {
+      manuallyClosed = false;
+      currentRoom = room.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24) || 'HOLIDAY';
+      currentName = name.trim().slice(0, 24);
+
+      localStorage.setItem('trivia_room', currentRoom);
+      localStorage.setItem('trivia_name', currentName);
+
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', currentRoom);
+      window.history.replaceState({}, '', url.toString());
+
+      if (ws) {
+        ws.onclose = null;
+        ws.close();
+      }
+
+      setConnectionUI('connecting', 'Connecting…');
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const socket = new WebSocket(`${proto}//${window.location.host}/api/trivia/ws/${encodeURIComponent(currentRoom)}`);
+      ws = socket;
+
+      socket.onopen = () => {
+        setConnectionUI('online', 'Live');
+        socket.send(
+          JSON.stringify({
+            type: 'join',
+            playerId,
+            name: currentName,
+          }),
+        );
+      };
+
+      socket.onmessage = (event) => {
+        let data: any;
+        try {
+          data = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+        if (data.type === 'state') {
+          renderState(data as RoomSnapshot);
+        } else if (data.type === 'error') {
+          showToast(data.message || 'Something went wrong.');
+        } else if (data.type === 'kicked') {
+          manuallyClosed = true;
+          socket.close();
+          viewRoom.hidden = true;
+          roomToolbar.hidden = true;
+          viewJoin.hidden = false;
+          setConnectionUI('offline', 'Offline');
+          showToast('You were removed from the room by the host.');
+        }
+      };
+
+      socket.onclose = () => {
+        setConnectionUI('offline', 'Offline');
+        if (!manuallyClosed) {
+          reconnectTimeout = window.setTimeout(() => {
+            setConnectionUI('connecting', 'Reconnecting…');
+            connect(currentRoom, currentName);
+          }, 1500);
+        }
+      };
+    }
+
+    const onJoinSubmit = (e: Event) => {
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      const room = roomInput.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (!name || !room) return;
+      connect(room, name);
+    };
+
+    const onRandomRoom = () => {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      roomInput.value = out;
+    };
+
+    const onSoundToggle = () => {
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.textContent = soundEnabled ? 'SFX: On' : 'SFX: Off';
+      soundToggleBtn.setAttribute('aria-pressed', String(soundEnabled));
+      if (soundEnabled) playTone(587.33, 0.08, 'triangle', 0.04);
+    };
+
+    const onLeave = () => {
+      manuallyClosed = true;
+      if (reconnectTimeout) window.clearTimeout(reconnectTimeout);
+      if (ws) ws.close();
+      ws = null;
+      latestState = null;
+      viewRoom.hidden = true;
+      roomToolbar.hidden = true;
+      viewJoin.hidden = false;
+      setConnectionUI('offline', 'Offline');
+    };
+
+    const onChoicesClick = (e: Event) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-choice]');
+      if (!btn || btn.disabled) return;
+      const choiceIndex = Number(btn.dataset.choice);
+      playTone(440, 0.07, 'square', 0.03);
+      send({ type: 'submit_answer', choiceIndex });
+    };
+
+    const onRosterClick = (e: Event) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-kick]');
+      if (!btn) return;
+      send({ type: 'kick_player', targetId: btn.dataset.kick });
+    };
+
+    const onHostPlays = () => send({ type: 'toggle_host_plays' });
+    const onStart = () => send({ type: 'start_game' });
+    const onReveal = () => send({ type: 'reveal_now' });
+    const onNext = () => send({ type: 'next_question' });
+    const onFinal = () => send({ type: 'show_final' });
+    const onReset = () => send({ type: 'reset_game' });
+
+    joinForm.addEventListener('submit', onJoinSubmit);
+    randomRoomBtn.addEventListener('click', onRandomRoom);
+    copyLinkBtn.addEventListener('click', copyInvite);
+    lobbyCopyBtn.addEventListener('click', copyInvite);
+    soundToggleBtn.addEventListener('click', onSoundToggle);
+    leaveRoomBtn.addEventListener('click', onLeave);
+    qChoices.addEventListener('click', onChoicesClick);
+    lobbyRoster.addEventListener('click', onRosterClick);
+
+    hostPlaysBtn.addEventListener('click', onHostPlays);
+    startBtn.addEventListener('click', onStart);
+    revealBtn.addEventListener('click', onReveal);
+    nextBtn.addEventListener('click', onNext);
+    finalBtn.addEventListener('click', onFinal);
+    resetBtn.addEventListener('click', onReset);
+
+    timerInterval = window.setInterval(updateTimer, 150);
+
+    activeCleanup = () => {
+      manuallyClosed = true;
+      if (timerInterval) window.clearInterval(timerInterval);
+      if (reconnectTimeout) window.clearTimeout(reconnectTimeout);
+      if (toastTimeout) window.clearTimeout(toastTimeout);
+      if (ws) {
+        ws.onclose = null;
+        ws.close();
+      }
+      joinForm.removeEventListener('submit', onJoinSubmit);
+      randomRoomBtn.removeEventListener('click', onRandomRoom);
+      copyLinkBtn.removeEventListener('click', copyInvite);
+      lobbyCopyBtn.removeEventListener('click', copyInvite);
+      soundToggleBtn.removeEventListener('click', onSoundToggle);
+      leaveRoomBtn.removeEventListener('click', onLeave);
+      qChoices.removeEventListener('click', onChoicesClick);
+      lobbyRoster.removeEventListener('click', onRosterClick);
+      hostPlaysBtn.removeEventListener('click', onHostPlays);
+      startBtn.removeEventListener('click', onStart);
+      revealBtn.removeEventListener('click', onReveal);
+      nextBtn.removeEventListener('click', onNext);
+      finalBtn.removeEventListener('click', onFinal);
+      resetBtn.removeEventListener('click', onReset);
+    };
+  }
+
+  document.addEventListener('astro:page-load', initTrivia);
+  document.addEventListener('astro:before-swap', () => {
+    if (activeCleanup) {
+      activeCleanup();
+      activeCleanup = null;
+    }
+  });
+</script>
+
+<style>
+  .trivia-shell {
+    max-width: 880px;
+  }
+
+  .trivia-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .trivia-title {
+    margin: 0;
+    font-size: clamp(2rem, 4.5vw, 3rem);
+  }
+
+  .trivia-status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .btn--sm {
+    font-size: 0.9rem;
+    padding: 0.35em 0.75em;
+  }
+
+  .conn-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    padding: 0.2em 0.65em;
+    border: 2px solid var(--c-ink);
+    border-radius: 999px;
+    background: var(--c-bg-alt);
+    color: var(--c-ink);
+  }
+
+  .conn-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c-muted);
+  }
+
+  .conn-pill[data-state='online'] .conn-dot { background: var(--c-green); }
+  .conn-pill[data-state='connecting'] .conn-dot { background: var(--c-orange); }
+  .conn-pill[data-state='offline'] .conn-dot { background: var(--c-red); }
+
+  .toast {
+    position: fixed;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    background: var(--c-ink);
+    color: var(--c-bg);
+    font-family: var(--font-display);
+    padding: 0.6rem 1.2rem;
+    border: 3px solid var(--c-orange);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .trivia-card:hover {
+    transform: none;
+    box-shadow: var(--shadow);
+  }
+
+  .join-card {
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .join-intro h2 {
+    margin-bottom: 0.4rem;
+  }
+
+  .join-intro p {
+    margin-bottom: 1.5rem;
+  }
+
+  .join-form {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .field {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .field label {
+    font-family: var(--font-display);
+    color: var(--c-ink);
+    font-size: 1rem;
+  }
+
+  .field input {
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    font-family: var(--font-body);
+    font-size: 1rem;
+    background: var(--c-bg);
+    color: var(--c-ink);
+    border: 3px solid var(--c-ink);
+    border-radius: var(--radius);
+  }
+
+  .room-input-row {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .room-input-row input {
+    text-transform: uppercase;
+    font-family: var(--font-display);
+    letter-spacing: 0.08em;
+  }
+
+  .join-submit {
+    justify-content: center;
+    font-size: 1.15rem;
+    padding: 0.75em 1.2em;
+    margin-top: 0.25rem;
+  }
+
+  .join-rounds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 2px dashed var(--c-rule);
+  }
+
+  .host-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    padding: 0.9rem 1.1rem;
+    background: var(--c-bg-alt);
+  }
+
+  .host-bar:hover {
+    transform: none;
+    box-shadow: var(--shadow);
+  }
+
+  .host-bar__label {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.95rem;
+    color: var(--c-ink);
+  }
+
+  .host-bar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .lobby-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .lobby-head h2 { margin-bottom: 0.25rem; }
+  .lobby-sub { margin: 0; font-size: 0.95rem; }
+
+  .invite-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.6rem 0.45rem 0.9rem;
+    border: 3px solid var(--c-ink);
+    border-radius: var(--radius);
+    background: var(--c-bg-alt);
+  }
+
+  .invite-box code {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    color: var(--c-ink);
+    background: transparent;
+    padding: 0;
+  }
+
+  .roster-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    min-height: 54px;
+    margin: 1rem 0 1.25rem;
+  }
+
+  .player-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.4rem 0.8rem;
+    background: var(--c-bg);
+    border: 3px solid var(--c-ink);
+    border-radius: 999px;
+    box-shadow: var(--shadow-sm);
+    font-family: var(--font-display);
+    color: var(--c-ink);
+  }
+
+  .player-chip--off {
+    opacity: 0.55;
+    border-style: dashed;
+  }
+
+  .chip-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--c-ink);
+  }
+
+  .kick-btn {
+    border: none;
+    background: transparent;
+    color: var(--c-red);
+    font-weight: 700;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.1rem;
+  }
+
+  .mini-tag {
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    padding: 0.05em 0.45em;
+    border-radius: 4px;
+    background: var(--c-bg-alt);
+    border: 1.5px solid var(--c-ink);
+    color: var(--c-ink);
+    margin-left: 0.2rem;
+  }
+
+  .mini-tag--off {
+    color: var(--c-red);
+    border-color: var(--c-red);
+  }
+
+  .lobby-waiting {
+    margin: 0;
+    font-family: var(--font-display);
+    color: var(--c-ink-soft);
+  }
+
+  .q-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .q-meta__left,
+  .q-meta__right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .timer-num {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--c-ink);
+    min-width: 2ch;
+    text-align: right;
+  }
+
+  .timer-num--urgent {
+    color: var(--c-red);
+  }
+
+  .timer-track {
+    height: 12px;
+    background: var(--c-bg-alt);
+    border: 3px solid var(--c-ink);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+
+  .timer-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--c-blue);
+    transition: width 140ms linear, background 150ms ease;
+  }
+
+  .timer-fill--urgent {
+    background: var(--c-red);
+  }
+
+  .q-prompt {
+    font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+    line-height: 1.3;
+    margin-bottom: 1.5rem;
+  }
+
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .choice-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    text-align: left;
+    padding: 1rem 1.1rem;
+    background: var(--c-bg);
+    color: var(--c-ink);
+    border: 3px solid var(--c-ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 600;
+    transition: transform 110ms ease, box-shadow 110ms ease, background 110ms ease;
+  }
+
+  .choice-btn:hover:not(:disabled) {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 var(--c-ink);
+  }
+
+  .choice-btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--c-ink);
+  }
+
+  .choice-btn:disabled {
+    cursor: default;
+  }
+
+  .choice-key {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--c-bg);
+    border: 2.5px solid var(--c-ink);
+    border-radius: 5px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .choice--blue .choice-key { background: var(--c-blue); }
+  .choice--orange .choice-key { background: var(--c-orange); }
+  .choice--green .choice-key { background: var(--c-green); }
+  .choice--magenta .choice-key { background: var(--c-magenta); }
+
+  .choice-btn--selected {
+    background: #d9ecf9;
+    border-color: var(--c-ink);
+    box-shadow: inset 0 0 0 3px var(--c-blue), var(--shadow-sm);
+  }
+
+  .choice-btn--dim {
+    opacity: 0.55;
+  }
+
+  .q-feedback {
+    margin-top: 1.25rem;
+    font-family: var(--font-display);
+    color: var(--c-ink-soft);
+    font-size: 1rem;
+  }
+
+  .reveal-choices {
+    display: grid;
+    gap: 0.65rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .reveal-row {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0.9rem;
+    border: 3px solid var(--c-ink);
+    border-radius: var(--radius);
+    background: var(--c-bg);
+    color: var(--c-ink);
+  }
+
+  .reveal-bar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--c-bg-alt);
+    z-index: 0;
+  }
+
+  .reveal-row--correct {
+    border-color: var(--c-green);
+    box-shadow: 3px 3px 0 var(--c-green);
+  }
+
+  .reveal-row--correct .reveal-bar {
+    background: #e6edcc;
+  }
+
+  .reveal-row--correct .choice-key {
+    background: var(--c-green);
+  }
+
+  .reveal-row--wrong .choice-key {
+    background: var(--c-muted);
+  }
+
+  .reveal-row--wrong {
+    opacity: 0.78;
+  }
+
+  .reveal-row--mine {
+    outline: 2px dashed var(--c-ink);
+    outline-offset: 2px;
+  }
+
+  .reveal-text {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    font-weight: 600;
+  }
+
+  .reveal-count {
+    position: relative;
+    z-index: 1;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    min-width: 2ch;
+    text-align: right;
+  }
+
+  .fun-fact {
+    padding: 0.85rem 1rem;
+    background: var(--c-bg-alt);
+    border-left: 5px solid var(--c-orange);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    color: var(--c-ink);
+    font-size: 0.98rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .board-section h3 {
+    margin-bottom: 0.75rem;
+  }
+
+  .leaderboard {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .lb-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.85rem;
+    border: 2.5px solid var(--c-ink);
+    border-radius: var(--radius);
+    background: var(--c-bg);
+    color: var(--c-ink);
+  }
+
+  .lb-row--gold { background: #fbf1c7; }
+  .lb-row--silver { background: #f2f4f5; }
+  .lb-row--bronze { background: #f6e4d5; }
+  .lb-row--me { box-shadow: inset 4px 0 0 var(--c-blue); }
+
+  .lb-rank {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    min-width: 1.5ch;
+  }
+
+  .lb-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 2px solid var(--c-ink);
+    flex-shrink: 0;
+  }
+
+  .lb-name {
+    flex: 1;
+    font-weight: 600;
+  }
+
+  .lb-streak {
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    padding: 0.1em 0.5em;
+    border-radius: 999px;
+    background: #f6dcc9;
+    border: 1.5px solid var(--c-ink);
+  }
+
+  .lb-delta {
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+  }
+
+  .lb-delta--up { color: var(--c-green); }
+  .lb-delta--miss { color: var(--c-muted); }
+
+  .lb-score {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    min-width: 5ch;
+    text-align: right;
+  }
+
+  .lb-empty {
+    font-family: var(--font-display);
+    color: var(--c-muted);
+  }
+
+  .final-head {
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+
+  .podium-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .podium-card {
+    display: grid;
+    gap: 0.35rem;
+    text-align: center;
+    padding: 1.25rem 1rem;
+    border: 3px solid var(--c-ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    color: var(--c-ink);
+  }
+
+  .podium--1 { background: #fbf1c7; }
+  .podium--2 { background: #f2f4f5; }
+  .podium--3 { background: #f6e4d5; }
+
+  .podium-place {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    text-transform: uppercase;
+  }
+
+  .podium-name {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .podium-score {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    color: var(--c-ink-soft);
+  }
+
+  @media (max-width: 640px) {
+    .choices-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

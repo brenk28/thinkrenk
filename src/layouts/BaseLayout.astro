@@ -8,12 +8,14 @@ interface Props {
   title: string;
   description?: string;
   activePath?: string;
+  noindex?: boolean;
 }
 
 const {
   title,
   description = 'Bill — builder of retro-flavored games, tools, and odd little web things.',
   activePath,
+  noindex = false,
 } = Astro.props;
 
 const fullTitle = title === 'Home' ? 'Bill — Projects & Blog' : `${title} — Bill`;
@@ -28,6 +30,7 @@ const fullTitle = title === 'Home' ? 'Bill — Projects & Blog' : `${title} — 
     <meta name="generator" content={Astro.generator} />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
